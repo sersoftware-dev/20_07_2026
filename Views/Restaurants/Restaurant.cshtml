@@ -1,0 +1,89 @@
+@using EyemekpazariCore.Models
+
+@model IEnumerable<MenuModel>
+
+@foreach (MenuModel item in Model.GroupBy(m => m.restaurants?.Id).Select(g => g.First()))
+{
+    if (item.restaurants == null) continue;
+
+    var rating = (item.restaurants.Rating > 0 ? item.restaurants.Rating : (4.0 + (item.restaurants.Id * 3) % 10 * 0.1)).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+    var reviews = 50 + (item.restaurants.LikesCount * 2) + (item.restaurants.Id * 17) % 100;
+    var cuisine = item.categoryName ?? (item.restaurants?.Categories?.Name ?? "Diğer");
+    var isFavorite = ViewBag.FavoriteRestaurantIds != null && ((List<int>)ViewBag.FavoriteRestaurantIds).Contains(item.restaurants.Id);
+
+    <li tabindex="-1" data-testid="nqj6" class="vendor-tile-new-l vendor-tile-revamp"
+        data-id="@item.restaurants.Id"
+        data-cuisine="@cuisine"
+        data-rating="@rating"
+        data-min-basket="@item.MinBasketAmount.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+        data-lat="@(item.restaurants.Latitude?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "0")"
+        data-lng="@(item.restaurants.Longitude?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "0")"
+        data-payment-ids="@((item.restaurants.Id % 3 == 0) ? "1,2,3,4" : (item.restaurants.Id % 3 == 1 ? "1,3,5" : "2,3"))">
+        <a asp-action="Menu" asp-route-restaurantId="@item.restaurants.Id" class="vendor-card-link">
+            <!-- Image, Promoted Tag & Favorite Button -->
+            <div class="tile-image-wrapper">
+                <div class="vendor-image-container">
+                    <img alt="@item.restaurants.RestaurantName" class="vendor-placeholder-image" data-testid="vendor-placeholder-image" src="@item.menu?.LogoPath" aria-hidden="true" />
+                </div>
+                <div class="tile-elements-container">
+                    <div id="promoted-tag" class="bds-c-tag bds-c-tag--size-small bds-c-tag--variant-sponsored bds-c-tag--has-label secondary-tag-right">
+                        <span class="bds-c-tag__label">Öne Çıkan</span>
+                    </div>
+                </div>
+                <!-- Favorite Heart Button (Getiryemek style) -->
+                @if (ViewBag.IsLoggedIn == true)
+                {
+                    <button type="button" class="favorite-btn @(isFavorite ? "active" : "")" onclick="toggleFavorite(event, @item.restaurants.Id, this)">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="none" viewBox="0 0 24 24">
+                            <path fill="currentColor" fill-rule="evenodd" d="M22.025 3.076a7.1 7.1 0 0 1 1.463 2.28l-2.323.924a4.6 4.6 0 0 0-.944-1.473 4.3 4.3 0 0 0-1.39-.97 4.09 4.09 0 0 0-3.243 0 4.3 4.3 0 0 0-1.38.959l-.002.002-.373.403a2.5 2.5 0 0 1-3.664.001l-.375-.403-.002-.003A4.17 4.17 0 0 0 6.79 3.501a4.17 4.17 0 0 0-3.012 1.306A4.67 4.67 0 0 0 2.5 8.035c0 1.223.467 2.383 1.278 3.23L12 19.832l8.221-8.569c.402-.418.724-.918.944-1.473a4.76 4.76 0 0 0 0-3.511l2.323-.924a7.26 7.26 0 0 1 0 5.358 7.1 7.1 0 0 1-1.463 2.281l-9.304 9.697a1 1 0 0 1-1.443 0l-9.304-9.697A7.17 7.17 0 0 1 0 8.035c0-1.852.706-3.637 1.974-4.96A6.67 6.67 0 0 1 6.79 1.002c1.394 0 2.739.443 3.863 1.249a7 7 0 0 1 .972.847L12 3.5l.374-.403.02-.021a6.717 6.717 0 0 1 2.204-1.534 6.59 6.59 0 0 1 5.224 0 6.8 6.8 0 0 1 2.203 1.534m-12.253 1.7.013.013z" clip-rule="evenodd"></path>
+                        </svg>
+                    </button>
+                }
+            </div>
+
+            <!-- Card Info Content -->
+            <div class="vendor-tile-new-info">
+                <!-- Rating and Title row -->
+                <div class="card-title-row">
+                    <div class="rating-badge">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="none" viewBox="0 0 24 24" class="star-icon">
+                            <path fill="currentColor" d="M10.952.682a1.147 1.147 0 0 1 2.096 0l2.803 5.94c.17.362.5.612.88.67l6.267.953c.959.145 1.342 1.378.648 2.086l-4.535 4.624a1.26 1.26 0 0 0-.336 1.083l1.07 6.53c.164.999-.838 1.76-1.696 1.289l-5.605-3.083a1.12 1.12 0 0 0-1.088 0l-5.605 3.083c-.858.471-1.86-.29-1.696-1.29l1.07-6.53a1.26 1.26 0 0 0-.336-1.082L.354 10.331c-.694-.708-.31-1.94.648-2.086l6.267-.953c.38-.058.71-.308.88-.67z"></path>
+                        </svg>
+                        <span>@rating</span>
+                        <span class="review-count">(@reviews+)</span>
+                    </div>
+                    <div class="vendor-name" title="@item.restaurants.RestaurantName">
+                        @item.restaurants.RestaurantName
+                    </div>
+                </div>
+
+                <!-- Delivery Info / Distance Row -->
+                <div class="card-details-row">
+                    <span class="delivery-time-badge">
+                        <img alt="delivery-icon" class="delivery-icon" src="https://cdn.tgoapps.com/tgoweb/v2/uber-eats-icon-color.svg" />
+                        <span class="delivery-time-text">35-45 dk</span>
+                    </span>
+                    <span class="distance-badge">3.3 km</span>
+                    <span class="dot-separator">•</span>
+                    <span class="min-basket-text">
+                        Min. @item.MinBasketAmount.ToString("C2")
+                    </span>
+                    <span class="dot-separator">•</span>
+                    <span class="cuisine-name-text" title="@cuisine">
+                        @cuisine
+                    </span>
+                </div>
+
+                <!-- Promotions / Discount Badge -->
+                <div class="card-promotions-row">
+                    <div class="discount-badge">
+                        <svg aria-hidden="true" focusable="false" class="discount-icon" width="12" height="12" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+                            <path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" d="M6.65484 2.56705C7.3923 1.81115 8.60773 1.81115 9.34518 2.56705L9.39322 2.61629C9.74688 2.9788 10.2319 3.18322 10.7384 3.18322L10.9377 3.18322C11.9755 3.18322 12.8169 4.02447 12.8169 5.0622V5.26146C12.8169 5.76789 13.0213 6.25287 13.3839 6.60649L13.4331 6.65452C14.1891 7.3919 14.1891 8.6072 13.4331 9.34457L13.3839 9.39261C13.0213 9.74623 12.8169 10.2312 12.8169 10.7376V10.9369C12.8169 11.9746 11.9755 12.8159 10.9377 12.8159L10.7384 12.8159C10.2319 12.8159 9.74688 13.0203 9.39322 13.3828L9.34518 13.432C8.60773 14.188 7.3923 14.1879 6.65484 13.432L6.6068 13.3828C6.25314 13.0203 5.76811 12.8159 5.26163 12.8159L5.06235 12.8159C4.02451 12.8159 3.18316 11.9746 3.18316 10.9369L3.18316 10.7376C3.18316 10.2312 2.97872 9.74623 2.61618 9.39261L2.56693 9.34457C1.81094 8.6072 1.81094 7.3919 2.56693 6.65452L2.61618 6.60649C2.97872 6.25287 3.18316 5.76789 3.18316 5.26147L3.18316 5.0622C3.18316 4.02447 4.0245 3.18322 5.06235 3.18322L5.26163 3.18322C5.76811 3.18322 6.25314 2.9788 6.6068 2.61629L6.65484 2.56705ZM6.89645 5.89616C6.89645 6.44839 6.44873 6.89607 5.89644 6.89607C5.34415 6.89607 4.89643 6.44839 4.89643 5.89616C4.89643 5.34393 5.34415 4.89626 5.89644 4.89626C6.44873 4.89626 6.89645 5.34393 6.89645 5.89616ZM10.1036 11.1028C10.6559 11.1028 11.1036 10.6552 11.1036 10.1029C11.1036 9.5507 10.6559 9.10303 10.1036 9.10303C9.5513 9.10303 9.10358 9.5507 9.10358 10.1029C9.10358 10.6552 9.5513 11.1028 10.1036 11.1028ZM5.90129 9.05883C5.6084 9.35172 5.6084 9.82659 5.90129 10.1195C6.19419 10.4124 6.66906 10.4124 6.96195 10.1195L10.1439 6.93751C10.4368 6.64461 10.4368 6.16974 10.1439 5.87685C9.85104 5.58395 9.37617 5.58395 9.08327 5.87685L5.90129 9.05883Z" />
+                        </svg>
+                        <span>Tüm ürünlerde %20</span>
+                    </div>
+                </div>
+            </div>
+        </a>
+    </li>
+}

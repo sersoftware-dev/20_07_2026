@@ -1,0 +1,320 @@
+@model EyemekpazariCore.Models.MyOrdersViewModel
+@{
+    ViewData["Title"] = "Siparişlerim";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<style>
+    .nav-tabs-custom {
+        display: flex;
+        flex-wrap: nowrap;
+        background-color: #f1f5f9;
+        padding: 5px;
+        border-radius: 14px;
+        border: 1px solid #e2e8f0;
+        margin-bottom: 20px;
+    }
+
+    .nav-tabs-custom .nav-item {
+        flex: 1 1 50%;
+        text-align: center;
+        list-style: none;
+    }
+
+    .nav-tabs-custom .nav-link {
+        width: 100%;
+        border: none;
+        background: transparent;
+        color: #64748b;
+        font-weight: 600;
+        font-size: 13.5px;
+        padding: 10px 6px;
+        border-radius: 10px;
+        transition: all 0.2s ease;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        white-space: nowrap;
+    }
+
+    .nav-tabs-custom .nav-link.active {
+        background-color: #ea004b;
+        color: #ffffff;
+        box-shadow: 0 2px 8px rgba(234, 0, 75, 0.25);
+    }
+
+    .nav-tabs-custom .nav-link .badge {
+        font-size: 11px;
+        padding: 3px 7px;
+    }
+
+    .nav-tabs-custom .nav-link.active .badge {
+        background-color: #ffffff !important;
+        color: #ea004b !important;
+    }
+    
+    .tab-content {
+        border: none;
+        padding: 0;
+        background-color: transparent;
+    }
+
+    @@media (max-width: 768px) {
+        .my-orders-container {
+            padding-top: 15px !important;
+            padding-bottom: 90px !important;
+            padding-left: 12px !important;
+            padding-right: 12px !important;
+            margin-top: 0 !important;
+        }
+
+        .nav-tabs-custom .nav-link {
+            font-size: 12.5px !important;
+            padding: 9px 4px !important;
+        }
+
+        .my-orders-container h3 {
+            font-size: 20px !important;
+            margin-bottom: 15px !important;
+        }
+
+        .order-card-wrapper .card {
+            border-radius: 14px !important;
+            margin-bottom: 16px !important;
+        }
+
+        .order-card-wrapper .card-body {
+            padding: 14px !important;
+        }
+    }
+</style>
+
+<div class="container py-lg-5 mt-lg-4 my-orders-container">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <h3 class="fw-bold mb-4" style="color: #191919;">Siparişlerim</h3>
+
+            <!-- Nav tabs -->
+            <ul class="nav-tabs-custom p-1 mb-4" id="myOrdersTab" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="active-orders-tab" data-bs-toggle="tab" data-bs-target="#active-orders-pane" type="button" role="tab" aria-controls="active-orders-pane" aria-selected="true">
+                        Aktif Siparişlerim
+                        @if (Model.ActiveOrders.Any())
+                        {
+                            <span class="badge rounded-pill bg-danger">@Model.ActiveOrders.Count</span>
+                        }
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="passive-orders-tab" data-bs-toggle="tab" data-bs-target="#passive-orders-pane" type="button" role="tab" aria-controls="passive-orders-pane" aria-selected="false">
+                        Geçmiş Siparişlerim
+                    </button>
+                </li>
+            </ul>
+
+            <!-- Tab content -->
+            <div class="tab-content" id="myOrdersTabContent">
+                <div class="tab-pane fade show active" id="active-orders-pane" role="tabpanel" aria-labelledby="active-orders-tab" tabindex="0">
+                    @if (Model.ActiveOrders.Any())
+                    {
+                        foreach (var order in Model.ActiveOrders)
+                        {
+                            <div class="order-card-wrapper" data-order-id="@order.OrderId">
+                                <partial name="_OrderCard" model="order" />
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <div class="text-center text-muted py-5">
+                            <p class="mb-0">Şu anda aktif bir siparişiniz bulunmamaktadır.</p>
+                        </div>
+                    }
+                </div>
+                <div class="tab-pane fade" id="passive-orders-pane" role="tabpanel" aria-labelledby="passive-orders-tab" tabindex="0">
+                    @if (Model.PassiveOrders.Any())
+                    {
+                        foreach (var order in Model.PassiveOrders)
+                        {
+                            <partial name="_OrderCard" model="order" />
+                        }
+                    }
+                    else
+                    {
+                        <div class="text-center text-muted py-5">
+                            <p class="mb-0">Daha önce hiç sipariş vermediniz.</p>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        let activeOrderIds = [];
+        let pollingInterval;
+
+        function collectActiveOrderIds() {
+            const activeOrdersPane = document.getElementById('active-orders-pane');
+            if (!activeOrdersPane) return [];
+
+            const orderWrappers = activeOrdersPane.querySelectorAll('.order-card-wrapper');
+            const ids = Array.from(orderWrappers).map(wrapper => wrapper.dataset.orderId);
+            return ids;
+        }
+
+        async function pollForUpdates() {
+            if (activeOrderIds.length === 0) {
+                if (pollingInterval) {
+                    clearInterval(pollingInterval);
+                }
+                return;
+            }
+
+            try {
+                const response = await fetch('/Home/GetOrderUpdates', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(activeOrderIds)
+                });
+
+                if (!response.ok) {
+                    console.error('Polling request failed:', response.statusText);
+                    return;
+                }
+
+                const data = await response.json();
+
+                if (data.success && data.updates) {
+                    let stillActiveIds = [];
+                    data.updates.forEach(update => {
+                        console.log("[POLLING UPDATE RECEIVED]", update);
+                        const orderId = update.orderId !== undefined ? update.orderId : update.OrderId;
+                        const statusId = update.orderStatusId !== undefined ? update.orderStatusId : update.OrderStatusId;
+                        const statusName = update.orderStatusName !== undefined ? update.orderStatusName : update.OrderStatusName;
+                        const restaurantPhone = update.restaurantPhone !== undefined ? update.restaurantPhone : update.RestaurantPhone;
+                        const isActive = update.isActive !== undefined ? update.isActive : update.IsActive;
+                        const finalStatusDateStr = update.finalStatusDateStr !== undefined ? update.finalStatusDateStr : update.FinalStatusDateStr;
+                        const statusHistory = update.statusHistory || update.StatusHistory;
+
+                        // Sipariş Durumunu Güncelle
+                        const statusSpan = document.getElementById(`order-status-${orderId}`);
+                        if (statusSpan && statusSpan.innerText !== statusName) {
+                            statusSpan.innerText = statusName;
+                            statusSpan.style.transition = 'background-color 0.5s ease-in-out';
+                            statusSpan.style.backgroundColor = '#fff3cd'; // Açık sarı
+                            setTimeout(() => { statusSpan.style.backgroundColor = ''; }, 2500);
+                        }
+
+                        // Restoran Telefonunu Güncelle
+                        const phoneP = document.getElementById(`restaurant-phone-${orderId}`);
+                        if (phoneP && phoneP.innerText !== restaurantPhone) {
+                            phoneP.innerText = restaurantPhone;
+                        }
+
+                        // Canlı çizelge (timeline) güncellemesi
+                        const timelineEl = document.getElementById(`timeline-${orderId}`);
+                        if (statusId === 5) {
+                            if (timelineEl) timelineEl.style.display = "none";
+                        } else {
+                            if (timelineEl) timelineEl.style.display = "block";
+                            const fillTrack = document.getElementById(`track-fill-${orderId}`);
+                            if (fillTrack) {
+                                let fillWidth = "0%";
+                                if (statusId === 2) fillWidth = "33.3%";
+                                else if (statusId === 3) fillWidth = "66.6%";
+                                else if (statusId >= 4) fillWidth = "100%";
+                                fillTrack.style.width = fillWidth;
+                            }
+
+                            for (let i = 1; i <= 4; i++) {
+                                const stepEl = document.getElementById(`step-${i}-${orderId}`);
+                                if (stepEl) {
+                                    if (statusId >= i) {
+                                        stepEl.classList.add('active');
+                                    } else {
+                                        stepEl.classList.remove('active');
+                                    }
+                                    if (statusId === i) {
+                                        stepEl.classList.add('current-step');
+                                    } else {
+                                        stepEl.classList.remove('current-step');
+                                    }
+                                }
+
+                                if (statusHistory && (statusHistory[i] || statusHistory[i.toString()])) {
+                                    const timeEl = document.getElementById(`time-step-${i}-${orderId}`);
+                                    if (timeEl) {
+                                        timeEl.innerText = statusHistory[i] || statusHistory[i.toString()];
+                                    }
+                                }
+                            }
+                        }
+
+                        // Sipariş artık aktif değilse, iptal bilgisini gizle ve takibi bırak.
+                        if (isActive) {
+                            stillActiveIds.push(orderId.toString());
+                        } else {
+                            // Sol tarafı iptal veya teslim zamanı ile güncelle
+                            const leftInfo = document.getElementById(`status-info-left-${orderId}`);
+                            if (leftInfo) {
+                                const timeLabel = statusId === 4 ? "Teslim Zamanı" : (statusId === 5 ? "İptal Zamanı" : "Durum Zamanı");
+                                const timeVal = finalStatusDateStr || "-";
+                                leftInfo.innerHTML = `<p class="mb-1 fw-bold text-dark" style="font-size: 0.95rem;">${timeLabel}</p><p class="mb-0 text-dark" style="font-size: 0.9rem;">${timeVal}</p>`;
+                            }
+
+                            // Kartı "Geçmiş Siparişlerim" sekmesine taşı
+                            const cardWrapper = document.querySelector(`.order-card-wrapper[data-order-id="${orderId}"]`);
+                            const activePane = document.getElementById('active-orders-pane');
+                            const passivePane = document.getElementById('passive-orders-pane');
+
+                            if (cardWrapper && activePane.contains(cardWrapper)) {
+                                // Geçmiş siparişlerdeki "Daha önce sipariş vermediniz" yazısını kaldır
+                                const passiveEmptyMsg = passivePane.querySelector('.text-center');
+                                if (passiveEmptyMsg) passiveEmptyMsg.remove();
+
+                                // Kartı geçmiş siparişlerin en üstüne ekle
+                                passivePane.insertBefore(cardWrapper, passivePane.firstChild);
+
+                                // Aktif siparişler rozetini (badge) güncelle
+                                const activeBadge = document.querySelector('#active-orders-tab .badge');
+                                if (activeBadge) {
+                                    let count = parseInt(activeBadge.innerText);
+                                    count--;
+                                    if (count <= 0) activeBadge.remove();
+                                    else activeBadge.innerText = count;
+                                }
+
+                                // Eğer aktif sipariş kalmadıysa, boş mesajını göster
+                                if (activePane.querySelectorAll('.order-card-wrapper').length === 0) {
+                                    activePane.innerHTML = `<div class="text-center text-muted py-5"><p class="mb-0">Şu anda aktif bir siparişiniz bulunmamaktadır.</p></div>`;
+                                }
+                            }
+                        }
+                    });
+
+                    // Bir sonraki sorgu için sadece hala aktif olan siparişlerin ID'lerini tut
+                    activeOrderIds = stillActiveIds;
+                }
+            } catch (error) {
+                console.error('An error occurred during polling:', error);
+            }
+        }
+
+        function startPolling() {
+            activeOrderIds = collectActiveOrderIds();
+            if (activeOrderIds.length > 0) {
+                // Sayfa yüklenince hemen ve ardından her 20 saniyede bir kontrol et.
+                pollForUpdates();
+                pollingInterval = setInterval(pollForUpdates, 20000);
+            }
+        }
+
+        startPolling();
+    });
+</script>
+}

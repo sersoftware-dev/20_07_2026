@@ -1,0 +1,311 @@
+@model EyemekpazariCore.Models.MyOrderDto
+
+<style>
+    .order-timeline {
+        position: relative;
+        padding: 10px 0;
+        margin: 25px 0 15px;
+    }
+    .timeline-track {
+        position: absolute;
+        top: 26px;
+        left: 12.5%;
+        right: 12.5%;
+        height: 4px;
+        background-color: #ebebeb;
+        z-index: 1;
+        border-radius: 2px;
+    }
+    .timeline-track-fill {
+        position: absolute;
+        top: 0;
+        left: 0;
+        height: 100%;
+        background-color: #00c26a;
+        transition: width 0.4s ease;
+        z-index: 2;
+        border-radius: 2px;
+    }
+    .timeline-steps {
+        display: flex;
+        justify-content: space-between;
+        position: relative;
+        z-index: 3;
+    }
+    .timeline-step {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        width: 25%;
+        text-align: center;
+    }
+    .step-circle {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background-color: #fff;
+        border: 2px solid #ebebeb;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: bold;
+        font-size: 14px;
+        color: transparent;
+        transition: all 0.3s ease;
+        position: relative;
+    }
+    .timeline-step.active .step-circle {
+        background-color: #00c26a;
+        border-color: #00c26a;
+        color: #fff;
+        box-shadow: 0 0 0 4px rgba(0, 194, 106, 0.15);
+    }
+    .timeline-step.active .step-circle::after {
+        content: "✓";
+        color: #fff;
+        font-size: 14px;
+        font-weight: bold;
+    }
+    .timeline-step.current-step .step-circle {
+        animation: pulse-step 2s infinite;
+    }
+    @@keyframes pulse-step {
+        0% { box-shadow: 0 0 0 0 rgba(0, 194, 106, 0.4); }
+        70% { box-shadow: 0 0 0 10px rgba(0, 194, 106, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(0, 194, 106, 0); }
+    }
+    .step-label {
+        font-size: 11px;
+        font-weight: 600;
+        color: #707070;
+        margin-top: 8px;
+        transition: color 0.3s;
+    }
+    .timeline-step.active .step-label {
+        color: #1a1a1a;
+    }
+    .step-time {
+        font-size: 10px;
+        margin-top: 2px;
+        font-weight: 500;
+    }
+
+    @@media (max-width: 576px) {
+        .order-timeline {
+            margin: 15px 0 10px !important;
+            padding: 5px 0 !important;
+        }
+        .timeline-track {
+            top: 21px !important;
+            left: 12.5% !important;
+            right: 12.5% !important;
+        }
+        .step-circle {
+            width: 24px !important;
+            height: 24px !important;
+            font-size: 11px !important;
+        }
+        .timeline-step.active .step-circle::after {
+            font-size: 11px !important;
+        }
+        .step-label {
+            font-size: 9.5px !important;
+            margin-top: 5px !important;
+            line-height: 1.15 !important;
+        }
+        .step-time {
+            font-size: 8.5px !important;
+        }
+    }
+</style>
+
+<div class="card mb-3 shadow-sm border-0" style="border-radius: 14px; border: 1px solid #e2e8f0 !important; overflow: hidden;">
+    <div class="card-body p-3 p-md-4">
+        <!-- Order Header: Restaurant Name & Total Price -->
+        <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+            <h5 class="fw-bold text-dark mb-0 text-truncate me-2" style="font-size: 1.05rem; max-width: 70%;">@Model.RestaurantName</h5>
+            <span class="fw-bold text-danger" style="font-size: 1.1rem; white-space: nowrap;">@Model.TotalPrice.ToString("C2")</span>
+        </div>
+
+        <!-- Order Body: Image + Info -->
+        <div class="d-flex align-items-start gap-3">
+            @{
+                var firstImage = Model.Items.FirstOrDefault(i => !string.IsNullOrEmpty(i.ImagePath))?.ImagePath;
+                if (string.IsNullOrEmpty(firstImage))
+                {
+                    firstImage = "/img/logo-placeholder-ys.svg"; // Fallback
+                }
+                else if (!firstImage.StartsWith("/") && !firstImage.StartsWith("http"))
+                {
+                    firstImage = "/" + firstImage;
+                }
+            }
+            <img src="@firstImage" class="rounded flex-shrink-0" alt="Sipariş Resmi" style="width: 65px; height: 65px; object-fit: cover; border: 1px solid #edf2f7;" />
+
+            <div class="flex-grow-1 min-w-0" style="font-size: 0.88rem; word-break: break-word;">
+                <div class="mb-1 text-dark">
+                    <strong>Sipariş No :</strong> <span class="text-muted">#000@(Model.OrderId)</span>
+                </div>
+                <div class="mb-1 text-dark">
+                    <strong>Sipariş Durumu:</strong>
+                    <span id="order-status-@Model.OrderId" class="fw-bold text-success">@(Model.OrderStatusName)</span>
+                </div>
+                <div class="text-dark" style="line-height: 1.35;">
+                    <strong>Teslimat Adresi:</strong>
+                    <span class="text-muted">@Model.DeliveryAddress</span>
+                    @if (!string.IsNullOrEmpty(Model.DistrictName) && !string.IsNullOrEmpty(Model.ProvinceName))
+                    {
+                        <span class="text-muted">(@Model.DistrictName / @Model.ProvinceName)</span>
+                    }
+                </div>
+                @if (!string.IsNullOrEmpty(Model.CustomerNote))
+                {
+                    <div class="text-dark mt-1" style="font-size: 0.85rem;">
+                        <strong>Kuryeye Not:</strong> <span class="fst-italic text-muted">@Model.CustomerNote</span>
+                    </div>
+                }
+            </div>
+        </div>
+
+        @if (Model.OrderStatusId >= 1 && Model.OrderStatusId <= 4)
+        {
+            var fillWidth = "0%";
+            if (Model.OrderStatusId == 2) fillWidth = "33.3%";
+            else if (Model.OrderStatusId == 3) fillWidth = "66.6%";
+            else if (Model.OrderStatusId >= 4) fillWidth = "100%";
+
+            <div class="order-timeline mt-4 mb-3" id="timeline-@Model.OrderId">
+                <div class="timeline-track">
+                    <div class="timeline-track-fill" id="track-fill-@Model.OrderId" style="width: @fillWidth;"></div>
+                </div>
+                <div class="timeline-steps">
+                    <div class="timeline-step @(Model.OrderStatusId >= 1 ? "active" : "") @(Model.OrderStatusId == 1 ? "current-step" : "")" id="step-1-@Model.OrderId">
+                        <div class="step-circle"></div>
+                        <div class="step-label">Sipariş Oluşturuldu</div>
+                        <div class="step-time text-muted" id="time-step-1-@Model.OrderId">
+                            @(Model.StatusHistory.ContainsKey(1) ? Model.StatusHistory[1] : "-")
+                        </div>
+                    </div>
+                    <div class="timeline-step @(Model.OrderStatusId >= 2 ? "active" : "") @(Model.OrderStatusId == 2 ? "current-step" : "")" id="step-2-@Model.OrderId">
+                        <div class="step-circle"></div>
+                        <div class="step-label">Onay Bekleniyor</div>
+                        <div class="step-time text-muted" id="time-step-2-@Model.OrderId">
+                            @(Model.StatusHistory.ContainsKey(2) ? Model.StatusHistory[2] : "-")
+                        </div>
+                    </div>
+                    <div class="timeline-step @(Model.OrderStatusId >= 3 ? "active" : "") @(Model.OrderStatusId == 3 ? "current-step" : "")" id="step-3-@Model.OrderId">
+                        <div class="step-circle"></div>
+                        <div class="step-label">Hazırlanıyor / Yolda</div>
+                        <div class="step-time text-muted" id="time-step-3-@Model.OrderId">
+                            @(Model.StatusHistory.ContainsKey(3) ? Model.StatusHistory[3] : "-")
+                        </div>
+                    </div>
+                    <div class="timeline-step @(Model.OrderStatusId >= 4 ? "active" : "") @(Model.OrderStatusId == 4 ? "current-step" : "")" id="step-4-@Model.OrderId">
+                        <div class="step-circle"></div>
+                        <div class="step-label">Teslim Edildi</div>
+                        <div class="step-time text-muted" id="time-step-4-@Model.OrderId">
+                            @(Model.StatusHistory.ContainsKey(4) ? Model.StatusHistory[4] : "-")
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <hr class="my-3" style="border-color: #ddd;"/>
+
+        <!-- Toggle Button for Details -->
+        <div class="text-start">
+            <button class="btn btn-link p-0 text-decoration-none fw-bold text-dark" type="button" onclick="toggleOrderDetails(this, '#orderDetails-@Model.OrderId')" style="font-size: 0.95rem;">
+                Ayrıntılı Gör
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ms-1" style="transition: transform 0.2s;">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Collapsible Details Section -->
+        <div class="mt-3" id="orderDetails-@Model.OrderId" style="display: none;">
+            <div class="card card-body border-0" style="border-radius: 8px; background-color: #f8f9fa;">
+                <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
+                    <div id="status-info-left-@Model.OrderId">
+                        @if (Model.OrderStatusId >= 1 && Model.OrderStatusId <= 3)
+                        {
+                            @if (!string.IsNullOrEmpty(Model.RestaurantPhone))
+                            {
+                                <p class="mb-1 fw-bold text-dark" style="font-size: 0.95rem;">İptal İçin Arayın</p>
+                                <p id="restaurant-phone-@Model.OrderId" class="mb-0 fw-bold text-dark fs-5">@Model.RestaurantPhone</p>
+                            }
+                        }
+                        else if (Model.OrderStatusId == 4 || Model.OrderStatusId == 5)
+                        {
+                            <p class="mb-1 fw-bold text-dark" style="font-size: 0.95rem;">@(Model.OrderStatusId == 4 ? "Teslim Zamanı" : "İptal Zamanı")</p>
+                            <p class="mb-0 text-dark" style="font-size: 0.9rem;">@(Model.FinalStatusDate?.ToString("dd.MM.yyyy HH:mm") ?? "-")</p>
+                        }
+                    </div>
+                    <div class="text-end">
+                        <p class="mb-1 fw-bold text-dark" style="font-size: 0.9rem;">Sipariş Zamanı</p>
+                        <p class="mb-0 text-dark" style="font-size: 0.9rem;">@Model.CreatedDate.ToString("dd.MM.yyyy HH:mm")</p>
+                    </div>
+                </div>
+
+                <h6 class="fw-bold mb-3 text-dark" style="font-size: 1rem;">Sipariş İçeriği</h6>
+                <ul class="list-group list-group-flush">
+                    @foreach (MyOrderItemDto item in Model.Items)
+                    {
+                        <li class="list-group-item bg-transparent border-0 px-0 py-2">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <span class="fw-bold text-dark" style="font-size: 0.95rem;">@item.Quantity x @item.MenuName  
+                                    </span>
+                                    @if (!string.IsNullOrEmpty(item.MenuDescription))
+                                    {
+                                        <p class="text-dark opacity-75 mb-0 mt-1 item-desc" style="font-size: 0.9rem; cursor: pointer; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;" onclick="if(this.style.display === 'block') { this.style.display = '-webkit-box'; this.style.webkitLineClamp = '1'; } else { this.style.display = 'block'; this.style.webkitLineClamp = 'unset'; }">
+                                            @item.MenuDescription
+                                        </p>
+                                    }
+                                    
+                                    <!-- DÜZELTME: Seçilen opsiyonları burada listele -->
+                                    @if (item.Options != null && item.Options.Any())
+                                    {
+                                        <ul class="list-unstyled ps-3 mt-2 mb-0" style="font-size: 0.85rem;">
+                                            @foreach (var option in item.Options)
+                                            {
+                                                <li class="text-muted">
+                                                    - 
+                                                    @if (option.PriceAdjustment > 0 && item.Quantity > 1)
+                                                    {
+                                                        <text>@item.Quantity x </text>
+                                                    }
+                                                    @option.OptionName 
+                                                    
+                                                    @if(option.PriceAdjustment > 0) { <span class="fw-normal">(+@option.PriceAdjustment.ToString("C2"))</span> }
+                                                </li>
+                                            }
+                                        </ul>
+                                    }
+                                </div>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    window.toggleOrderDetails = window.toggleOrderDetails || function(btn, targetId) {
+        var target = document.querySelector(targetId);
+        if (!target) return;
+        
+        if (target.style.display === "none" || !target.style.display) {
+            target.style.display = "block";
+            var svg = btn.querySelector('svg');
+            if (svg) svg.style.transform = "rotate(180deg)";
+        } else {
+            target.style.display = "none";
+            var svg = btn.querySelector('svg');
+            if (svg) svg.style.transform = "rotate(0deg)";
+        }
+    };
+</script>

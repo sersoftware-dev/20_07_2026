@@ -1,0 +1,1309 @@
+@using EyemekpazariCore.Models
+@model IEnumerable<MenuModel>
+
+@{
+    ViewBag.Title = "Ana Sayfa";
+}
+
+<style>
+    /* Desktop layout split: left filters sidebar, right main content */
+    .restaurants-layout {
+        display: flex;
+        gap: 28px;
+        margin-top: 24px;
+        align-items: flex-start;
+        font-family: 'Open Sans', 'Inter', sans-serif;
+    }
+
+    /* Left Sidebar Filters styling (Desktop) */
+    @@media (min-width: 993px) {
+        .sidebar-filters {
+            position: -webkit-sticky;
+            position: sticky;
+            top: 240px !important; /* sticks exactly below the global navbar bottom bar (containing the Restoran tab) with safe margin */
+            width: 290px;
+            flex: 0 0 290px;
+            background: #ffffff;
+            border-radius: 16px;
+            padding: 24px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+            border: 1px solid #f1f3f7;
+            max-height: calc(100vh - 260px) !important; /* adjusted to fit viewport perfectly with new top position */
+            overflow-y: auto;
+            z-index: 1030 !important; /* lower than navbar (1040) to slide under it, but higher than cards */
+        }
+    }
+
+    .sidebar-filters::-webkit-scrollbar {
+        width: 6px;
+    }
+    .sidebar-filters::-webkit-scrollbar-track {
+        background: #f9fafb;
+    }
+    .sidebar-filters::-webkit-scrollbar-thumb {
+        background-color: #e5e7eb;
+        border-radius: 3px;
+    }
+
+    .filter-group {
+        margin-bottom: 28px;
+        border-bottom: 1px solid #f3f4f6;
+        padding-bottom: 22px;
+    }
+    
+    .filter-group:last-child {
+        border-bottom: none;
+        padding-bottom: 0;
+        margin-bottom: 0;
+    }
+
+    .filter-title {
+        font-size: 15px;
+        font-weight: 700;
+        color: #1f2937;
+        margin-bottom: 16px;
+        letter-spacing: -0.2px;
+        text-transform: uppercase;
+    }
+
+    .sort-options, .cuisine-options, .payment-options, .min-basket-options, .rating-options {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    /* Custom Radio/Checkbox Styling */
+    .sort-option, .cuisine-option, .payment-option, .min-basket-option, .rating-option {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        cursor: pointer;
+        font-size: 14px;
+        color: #4b5563;
+        font-weight: 500;
+        transition: all 0.2s ease;
+        user-select: none;
+    }
+
+    .sort-option:hover, .cuisine-option:hover, .payment-option:hover, .min-basket-option:hover, .rating-option:hover {
+        color: #e82c33;
+    }
+
+    .sort-option input, .cuisine-option input, .payment-option input, .min-basket-option input, .rating-option input {
+        display: none;
+    }
+
+    /* Radio custom dot */
+    .radio-custom {
+        width: 20px;
+        height: 20px;
+        border: 2px solid #d1d5db;
+        border-radius: 50%;
+        position: relative;
+        transition: all 0.2s ease;
+        flex-shrink: 0;
+    }
+
+    .sort-option input:checked + .radio-custom,
+    .min-basket-option input:checked + .radio-custom,
+    .rating-option input:checked + .radio-custom {
+        border-color: #e82c33;
+        background-color: #ffffff;
+    }
+
+    .sort-option input:checked + .radio-custom::after,
+    .min-basket-option input:checked + .radio-custom::after,
+    .rating-option input:checked + .radio-custom::after {
+        content: '';
+        position: absolute;
+        width: 10px;
+        height: 10px;
+        background-color: #e82c33;
+        border-radius: 50%;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+    }
+
+    /* Checkbox custom box */
+    .checkbox-custom {
+        width: 20px;
+        height: 20px;
+        border: 2px solid #d1d5db;
+        border-radius: 6px;
+        position: relative;
+        transition: all 0.2s ease;
+        flex-shrink: 0;
+    }
+
+    .cuisine-option input:checked + .checkbox-custom, .payment-option input:checked + .checkbox-custom {
+        border-color: #e82c33;
+        background-color: #e82c33;
+    }
+
+    .cuisine-option input:checked + .checkbox-custom::after, .payment-option input:checked + .checkbox-custom::after {
+        content: '✓';
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 800;
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+    }
+
+    .option-text {
+        line-height: 1;
+    }
+
+    .cuisine-checkboxes-list, .payment-checkboxes-list {
+        max-height: 280px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding-right: 4px;
+        margin-top: 4px;
+    }
+
+    .cuisine-checkboxes-list::-webkit-scrollbar, .payment-checkboxes-list::-webkit-scrollbar {
+        width: 4px;
+    }
+    .cuisine-checkboxes-list::-webkit-scrollbar-thumb, .payment-checkboxes-list::-webkit-scrollbar-thumb {
+        background-color: #e5e7eb;
+        border-radius: 2px;
+    }
+
+    /* Main Right Content Section styling */
+    .restaurants-main-content {
+        flex: 1;
+        min-width: 0;
+    }
+
+    /* Address Alerts */
+    .address-info-banner {
+        background: #f0fdf4;
+        border-left: 4px solid #10b981;
+        border-radius: 12px;
+        padding: 14px 18px;
+        margin-bottom: 24px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        box-shadow: 0 2px 10px rgba(16, 185, 129, 0.03);
+        color: #065f46;
+        font-size: 14px;
+    }
+
+    .address-info-banner svg {
+        stroke: #10b981;
+        flex-shrink: 0;
+    }
+
+    .address-info-banner-warning {
+        background: #fffbeb;
+        border-left: 4px solid #f59e0b;
+        border-radius: 12px;
+        padding: 14px 18px;
+        margin-bottom: 24px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        box-shadow: 0 2px 10px rgba(245, 158, 11, 0.03);
+        color: #78350f;
+        font-size: 14px;
+    }
+
+    .address-info-banner-warning svg {
+        stroke: #f59e0b;
+        flex-shrink: 0;
+    }
+
+    .main-list-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 20px;
+        border-bottom: 1px solid #f1f3f7;
+        padding-bottom: 12px;
+    }
+
+    .main-list-title {
+        font-size: 22px;
+        font-weight: 800;
+        color: #1f2937;
+        letter-spacing: -0.5px;
+        margin: 0;
+    }
+
+    .restaurant-count-badge {
+        font-size: 13px;
+        background: #f3f4f6;
+        color: #4b5563;
+        padding: 4px 12px;
+        border-radius: 99px;
+        font-weight: 700;
+    }
+
+    /* GRID RECONSTRUCTION - Exactly 2 Columns for premium visual cards on all devices */
+    ul.vendor-list-revamp,
+    ul[data-testid="vendor-list-revamped-section"],
+    body ul.vendor-list-revamp,
+    div.body-content ul.vendor-list-revamp,
+    body div.body-content ul.vendor-list-revamp,
+    body .organic-list .vendor-list-section ul.vendor-list-revamp,
+    body div.body-content .organic-list .vendor-list-section ul.vendor-list-revamp {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important; /* Force exactly 2 columns side-by-side */
+        gap: 24px !important;
+        list-style: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        width: 100% !important;
+    }
+
+    /* Getiryemek Style Card Adjustments */
+    ul.vendor-list-revamp li.vendor-tile-revamp,
+    ul[data-testid="vendor-list-revamped-section"] li.vendor-tile-revamp,
+    body ul.vendor-list-revamp li.vendor-tile-revamp,
+    div.body-content ul.vendor-list-revamp li.vendor-tile-revamp,
+    body div.body-content ul.vendor-list-revamp li.vendor-tile-revamp,
+    body .organic-list .vendor-list-section ul.vendor-list-revamp li.vendor-tile-revamp,
+    body div.body-content .organic-list .vendor-list-section ul.vendor-list-revamp li.vendor-tile-revamp {
+        width: 100% !important;
+        max-width: 300px !important; /* Premium compact width */
+        margin: 0 auto !important; /* Centers card in grid cell */
+        background: #ffffff !important;
+        border: 1px solid #e5e7eb !important;
+        border-radius: 8px !important; /* rounded-8 like Getiryemek */
+       /* overflow: hidden !important;*/
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05) !important;
+        transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.25s ease, border-color 0.2s ease !important;
+        display: flex !important;
+        flex-direction: column !important;
+        height: 100% !important;
+        position: relative !important;
+    }
+
+    ul.vendor-list-revamp li.vendor-tile-revamp:hover,
+    ul[data-testid="vendor-list-revamped-section"] li.vendor-tile-revamp:hover,
+    body ul.vendor-list-revamp li.vendor-tile-revamp:hover,
+    body div.body-content ul.vendor-list-revamp li.vendor-tile-revamp:hover,
+    body .organic-list .vendor-list-section ul.vendor-list-revamp li.vendor-tile-revamp:hover {
+        transform: translateY(-4px) !important;
+        box-shadow: 0 10px 24px rgba(0, 0, 0, 0.08) !important;
+        border-color: #d1d5db !important;
+    }
+
+    .vendor-card-link {
+        display: flex;
+        flex-direction: column;
+        text-decoration: none !important;
+        height: 100%;
+        color: inherit !important;
+    }
+
+    .tile-image-wrapper {
+        position: relative !important;
+        width: 100% !important;
+        aspect-ratio: 345 / 130 !important; /* Aspect ratio of Getiryemek */
+        overflow: hidden !important;
+        background-color: #f3f4f6;
+    }
+
+    .vendor-placeholder-image {
+        width: 100% !important;
+        height: 100% !important;
+        object-fit: cover !important;
+        transition: transform 0.3s ease !important;
+    }
+
+    body .organic-list .vendor-list-section ul.vendor-list-revamp li.vendor-tile-revamp:hover .vendor-placeholder-image {
+        transform: scale(1.08) !important;
+    }
+
+    /* Favorite heart button */
+    .favorite-btn {
+        position: absolute;
+        right: 10px;
+        top: 10px;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: #ffffff;
+        border: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 4px 10px rgba(0,0,0,0.12);
+        color: #9ca3af;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        z-index: 2;
+        padding: 0;
+    }
+
+    .favorite-btn svg {
+        width: 16px;
+        height: 16px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2.5;
+        transition: stroke 0.2s ease, fill 0.2s ease, color 0.2s ease;
+    }
+
+    .favorite-btn:hover, .favorite-btn.active {
+        color: #ef4444 !important;
+        transform: scale(1.1);
+    }
+    
+    .favorite-btn.active svg {
+        fill: #ef4444;
+        stroke: #ef4444;
+    }
+
+    @@keyframes heartPop {
+        0% { transform: scale(1); }
+        50% { transform: scale(1.4); }
+        100% { transform: scale(1.1); }
+    }
+    
+    .favorite-btn.heart-pop-animation {
+        animation: heartPop 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    .vendor-tile-new-info {
+        padding: 12px 14px 14px 14px !important;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        flex-grow: 1;
+    }
+
+    /* Rating and Title Row */
+    .card-title-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 2px;
+    }
+
+    .rating-badge {
+        background-color: #06c167; /* Green like Getiryemek */
+        color: #ffffff;
+        padding: 3px 6px;
+        border-radius: 4px;
+        font-weight: 700;
+        font-size: 11px;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        flex-shrink: 0;
+        line-height: 1;
+    }
+
+    .rating-badge svg.star-icon {
+        width: 10px;
+        height: 10px;
+        fill: currentColor;
+    }
+
+    .rating-badge .review-count {
+        font-size: 9px;
+        font-weight: 500;
+        opacity: 0.95;
+    }
+
+    .vendor-name {
+        font-size: 14px !important;
+        font-weight: 700 !important;
+        color: #1f2937 !important;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        flex-grow: 1;
+        margin: 0;
+    }
+
+    /* Details row: Delivery time, distance, min-basket, cuisine */
+    .card-details-row {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 4px;
+        font-size: 11px;
+        color: #4b5563;
+        font-weight: 500;
+    }
+
+    .delivery-time-badge {
+        background-color: #f3f4f6;
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-weight: 600;
+        color: #1f2937;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .delivery-icon {
+        width: 12px;
+        height: 12px;
+    }
+
+    .distance-badge {
+        background-color: #f3f4f6;
+        color: #4b5563;
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-weight: 600;
+    }
+
+    .dot-separator {
+        color: #d1d5db;
+        margin: 0 1px;
+    }
+
+    .min-basket-text, .cuisine-name-text {
+        font-weight: 500;
+    }
+
+    .cuisine-name-text {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        max-width: 90px;
+    }
+
+    /* Promotions tag row */
+    .card-promotions-row {
+        margin-top: auto;
+        padding-top: 4px;
+        display: flex;
+    }
+
+    .discount-badge {
+        background-color: #fef2f2;
+        border: 1px dashed #fca5a5;
+        color: #ef4444;
+        padding: 3px 8px;
+        border-radius: 6px;
+        font-size: 11px;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        line-height: 1;
+    }
+
+    .discount-icon {
+        color: #ef4444;
+    }
+
+    /* Responsive Queries */
+    @@media (max-width: 992px) {
+        .restaurants-layout {
+            flex-direction: column;
+            gap: 20px;
+        }
+        body .organic-list .vendor-list-section ul.vendor-list-revamp {
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        }
+    }
+
+    @@media (max-width: 768px) {
+        body .organic-list .vendor-list-section ul.vendor-list-revamp {
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important; /* Always exactly 2 columns even on mobile */
+            gap: 10px !important;
+        }
+        .card-details-row {
+            display: flex !important;
+            flex-wrap: wrap !important;
+            white-space: normal !important;
+            font-size: 9px !important;
+            gap: 2px !important;
+        }
+        .card-details-row span {
+            white-space: nowrap !important;
+        }
+        .dot-separator {
+            display: none !important; /* hide dots on mobile since badges wrap */
+        }
+    }
+
+    @@media (max-width: 576px) {
+        .vendor-list-revamp {
+            gap: 8px !important;
+        }
+        .vendor-tile-new-info {
+            padding: 8px 6px 8px 6px !important;
+            gap: 5px !important;
+        }
+        .card-title-row {
+            gap: 4px !important;
+        }
+        .rating-badge {
+            padding: 1px 4px !important;
+            font-size: 9px !important;
+            gap: 2px !important;
+        }
+        .rating-badge svg.star-icon {
+            width: 8px !important;
+            height: 8px !important;
+        }
+        .rating-badge .review-count {
+            font-size: 8px !important;
+        }
+        .vendor-name {
+            font-size: 11px !important;
+        }
+        .card-details-row {
+            font-size: 9px !important;
+            gap: 2px !important;
+        }
+        .delivery-time-badge {
+            padding: 1px 3px !important;
+            gap: 2px !important;
+        }
+        .delivery-icon {
+            width: 10px !important;
+            height: 10px !important;
+        }
+        .distance-badge {
+            padding: 1px 3px !important;
+        }
+        .min-basket-text {
+            font-size: 9px !important;
+        }
+        .cuisine-name-text {
+            max-width: 55px !important;
+            font-size: 9px !important;
+        }
+        .discount-badge {
+            padding: 1px 4px !important;
+            font-size: 9px !important;
+            gap: 2px !important;
+        }
+        .discount-icon {
+            width: 10px !important;
+            height: 10px !important;
+        }
+        .favorite-btn {
+            width: 24px !important;
+            height: 24px !important;
+            top: 6px !important;
+            right: 6px !important;
+        }
+        .favorite-btn svg {
+            width: 12px !important;
+            height: 12px !important;
+        }
+    }
+</style>
+
+<div class="restaurants-layout">
+    <!-- Sticky Left Sidebar Filters -->
+    <div class="filters-backdrop" id="filters-backdrop"></div>
+    <aside class="sidebar-filters">
+        <!-- Mobil Filtre Başlığı (Sadece Mobilde Görünür) -->
+        <div class="mobile-filter-header d-lg-none d-flex justify-content-between align-items-center mb-4 pb-2 border-bottom">
+            <h5 class="fw-bold m-0" style="color: #191919;">Filtrele & Sırala</h5>
+            <button type="button" id="mobile-filter-close" class="btn-close" aria-label="Kapat" style="font-size: 14px;"></button>
+        </div>
+        <!-- Sırala (Sort) -->
+        <div class="filter-group">
+            <h3 class="filter-title">Sırala</h3>
+            <div class="sort-options">
+                <label class="sort-option active">
+                    <input type="radio" name="sort-type" value="recommended" checked />
+                    <span class="radio-custom"></span>
+                    <span class="option-text">Önerilen (Varsayılan)</span>
+                </label>
+                <label class="sort-option">
+                    <input type="radio" name="sort-type" value="proximity" />
+                    <span class="radio-custom"></span>
+                    <span class="option-text">Yakınlığa Göre</span>
+                </label>
+                <label class="sort-option">
+                    <input type="radio" name="sort-type" value="delivery-time" />
+                    <span class="radio-custom"></span>
+                    <span class="option-text">Teslimat Süresi</span>
+                </label>
+                <label class="sort-option">
+                    <input type="radio" name="sort-type" value="rating" />
+                    <span class="radio-custom"></span>
+                    <span class="option-text">Puana Göre</span>
+                </label>
+                <label class="sort-option">
+                    <input type="radio" name="sort-type" value="min-basket-sort" />
+                    <span class="radio-custom"></span>
+                    <span class="option-text">Minimum Sepet Tutarı</span>
+                </label>
+            </div>
+        </div>
+
+        <!-- Minimum Sepet Tutarı -->
+        <div class="filter-group">
+            <h3 class="filter-title">Minimum Sepet Tutarı</h3>
+            <div class="min-basket-options">
+                <label class="min-basket-option active">
+                    <input type="radio" name="min-basket" value="all" checked />
+                    <span class="radio-custom"></span>
+                    <span class="option-text">Tümü</span>
+                </label>
+                <label class="min-basket-option">
+                    <input type="radio" name="min-basket" value="100" />
+                    <span class="radio-custom"></span>
+                    <span class="option-text">100 TL ve Altı</span>
+                </label>
+                <label class="min-basket-option">
+                    <input type="radio" name="min-basket" value="200" />
+                    <span class="radio-custom"></span>
+                    <span class="option-text">200 TL ve Altı</span>
+                </label>
+                <label class="min-basket-option">
+                    <input type="radio" name="min-basket" value="300" />
+                    <span class="radio-custom"></span>
+                    <span class="option-text">300 TL ve Altı</span>
+                </label>
+                <label class="min-basket-option">
+                    <input type="radio" name="min-basket" value="400" />
+                    <span class="radio-custom"></span>
+                    <span class="option-text">400 TL ve Altı</span>
+                </label>
+                <label class="min-basket-option">
+                    <input type="radio" name="min-basket" value="500" />
+                    <span class="radio-custom"></span>
+                    <span class="option-text">500 TL ve Altı</span>
+                </label>
+            </div>
+        </div>
+
+        <!-- Puan Derecesi -->
+        <div class="filter-group">
+            <h3 class="filter-title">Puan Derecesi</h3>
+            <div class="rating-options">
+                <label class="rating-option active">
+                    <input type="radio" name="rating-filter" value="all" checked />
+                    <span class="radio-custom"></span>
+                    <span class="option-text">Tümü</span>
+                </label>
+                <label class="rating-option">
+                    <input type="radio" name="rating-filter" value="3.0" />
+                    <span class="radio-custom"></span>
+                    <span class="option-text">3.0 ve Üstü</span>
+                </label>
+                <label class="rating-option">
+                    <input type="radio" name="rating-filter" value="4.0" />
+                    <span class="radio-custom"></span>
+                    <span class="option-text">4.0 ve Üstü</span>
+                </label>
+                <label class="rating-option">
+                    <input type="radio" name="rating-filter" value="4.5" />
+                    <span class="radio-custom"></span>
+                    <span class="option-text">4.5 ve Üstü</span>
+                </label>
+            </div>
+        </div>
+
+        <!-- Mutfaklar (Cuisines) -->
+        <div class="filter-group">
+            <h3 class="filter-title">Mutfaklar</h3>
+            <div class="cuisine-options">
+                <label class="cuisine-option">
+                    <input type="checkbox" id="cuisine-all" value="all" checked />
+                    <span class="checkbox-custom"></span>
+                    <span class="option-text" style="font-weight: 700;">Tümü</span>
+                </label>
+                <div class="cuisine-checkboxes-list">
+                    <!-- Dynamic Cuisine list from model -->
+                    @foreach (var cuisineName in Model.Select(m => m.categoryName ?? m.restaurants?.Categories?.Name).Where(name => !string.IsNullOrEmpty(name)).Distinct().OrderBy(name => name))
+                    {
+                        <label class="cuisine-option">
+                            <input type="checkbox" class="cuisine-checkbox" value="@cuisineName" />
+                            <span class="checkbox-custom"></span>
+                            <span class="option-text">@cuisineName</span>
+                        </label>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Ödeme Yöntemleri (Payment Methods) -->
+        <div class="filter-group" style="margin-top: 24px;">
+            <h3 class="filter-title">Ödeme Yöntemleri</h3>
+            <div class="payment-options">
+                <label class="payment-option">
+                    <input type="checkbox" id="payment-all" value="all" checked />
+                    <span class="checkbox-custom"></span>
+                    <span class="option-text" style="font-weight: 700;">Tümü</span>
+                </label>
+                <div class="payment-checkboxes-list">
+                    @if (ViewBag.PaymentMethods != null)
+                    {
+                        foreach (var pm in (IEnumerable<EyemekpazariCore.Models.PaymentMethods2>)ViewBag.PaymentMethods)
+                        {
+                            <label class="payment-option">
+                                <input type="checkbox" class="payment-checkbox" value="@pm.ID" />
+                                <span class="checkbox-custom"></span>
+                                <span class="option-text">@pm.Name</span>
+                            </label>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Right Main Content Area -->
+    <main class="restaurants-main-content">
+        @if (ViewBag.HasServingRestaurants == true)
+        {
+            <div class="address-info-banner">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                    <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                </svg>
+                <span>
+                    Konumunuza (<strong>@ViewBag.SelectedNeighborhoodName</strong>) hizmet veren restoranlar listeleniyor.
+                </span>
+            </div>
+        }
+        else if (!string.IsNullOrEmpty(ViewBag.NoServingRestaurantsMessage))
+        {
+            <div class="address-info-banner-warning">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="8" x2="12" y2="12"></line>
+                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                </svg>
+                <span>
+                    @ViewBag.NoServingRestaurantsMessage
+                </span>
+            </div>
+        }
+
+        <div class="main-list-header d-flex align-items-center justify-content-between">
+            <div class="d-flex align-items-center gap-2">
+                <h1 class="main-list-title m-0">Restoranlar</h1>
+                <span class="restaurant-count-badge"><span id="restaurant-count">@Model.GroupBy(m => m.restaurants?.Id).Count()</span> Restoran</span>
+            </div>
+        </div>
+
+        <div class="organic-list" data-testid="organic-list-vds">
+            <section class="vendor-list-section open-section" data-testid="open-section">
+                <ul class="vendor-list-revamp" data-testid="vendor-list-revamped-section">
+                    @await Html.PartialAsync("~/Views/Restaurants/Restaurant.cshtml", Model)
+                </ul>
+            </section>
+        </div>
+    </main>
+</div>
+
+<script>
+    // SAYFA YÜKLENDİĞİNDE LOCALSTORAGE KONTROLÜ VE YÖNLENDİRME
+    document.addEventListener('DOMContentLoaded', function() {
+        const urlParams = new URLSearchParams(window.location.search);
+        // Eğer URL'de henüz mahalle bilgisi yoksa LocalStorage'a bak
+        if (!urlParams.has('neighborhood')) {
+            const savedData = localStorage.getItem('selectedAddressData');
+            if (savedData) {
+                try {
+                    const loc = JSON.parse(savedData);
+                    if (loc && loc.neighborhood) {
+                        const neighborhood = encodeURIComponent(loc.neighborhood);
+                        const district = encodeURIComponent(loc.district || "");
+                        const province = encodeURIComponent(loc.province || "");
+                        window.location.href = `/?neighborhood=${neighborhood}&district=${district}&province=${province}`;
+                        return;
+                    }
+                } catch (e) {
+                    console.error("Adres verisi okunurken hata oluştu:", e);
+                }
+            }
+        }
+
+        // Filtre ve Sıralama işlemlerini başlat
+        initFiltersAndSorting();
+    });
+
+    // ADRES DEĞİŞİMİNİ DİNLE VE ANA SAYFAYI ANLIK YÖNLENDİR
+    window.addEventListener('addressFinalized', function (e) {
+        const loc = e.detail;
+        if (loc && loc.neighborhood) {
+            const neighborhood = encodeURIComponent(loc.neighborhood);
+            const district = encodeURIComponent(loc.district || "");
+            const province = encodeURIComponent(loc.province || "");
+            window.location.href = `/?neighborhood=${neighborhood}&district=${district}&province=${province}`;
+        }
+    });
+
+    // FİLTRE VE SIRALAMA ALTYAPISI
+    function initFiltersAndSorting() {
+        const menuContainer = document.querySelector('.vendor-list-revamp');
+        if (!menuContainer) return;
+
+        // 1. Kullanıcının adres koordinatlarını al (varsayılan: İstanbul merkez)
+        let userLat = 41.0082;
+        let userLon = 28.9784;
+
+        const savedData = localStorage.getItem('selectedAddressData');
+        if (savedData) {
+            try {
+                const loc = JSON.parse(savedData);
+                if (loc && loc.lat && (loc.lon || loc.lng)) {
+                    userLat = parseFloat(loc.lat);
+                    userLon = parseFloat(loc.lon || loc.lng);
+                }
+            } catch (e) {
+                console.error("Adres koordinatları okunamadı:", e);
+            }
+        }
+
+        // 2. Her restoranın mesafesini ve teslimat süresini hesaplayan fonksiyon
+        function initElements() {
+            const items = Array.from(menuContainer.querySelectorAll('li.vendor-tile-revamp'));
+            
+            items.forEach((item, index) => {
+                // Varsayılan sıralamayı korumak için orijinal index ekle
+                if (!item.hasAttribute('data-original-index')) {
+                    item.setAttribute('data-original-index', index);
+                }
+
+                const restId = parseInt(item.getAttribute('data-id') || '0');
+                const dbLat = parseFloat(item.getAttribute('data-lat') || '0');
+                const dbLng = parseFloat(item.getAttribute('data-lng') || '0');
+
+                let restLat, restLon;
+                if (dbLat > 0 && dbLng > 0) {
+                    // Veritabanındaki gerçek koordinatları kullanıyoruz
+                    restLat = dbLat;
+                    restLon = dbLng;
+                } else {
+                    // Koordinat yoksa simüle edilmiş koordinatı kullanıyoruz ve sabitlemek için kullanıcının konumunu 1 ondalık basamağa yuvarlıyoruz
+                    const baseLat = Math.round(userLat * 10) / 10;
+                    const baseLon = Math.round(userLon * 10) / 10;
+                    const latOffset = Math.sin(restId * 2.3) * 0.024;
+                    const lonOffset = Math.cos(restId * 1.7) * 0.024;
+                    restLat = baseLat + latOffset;
+                    restLon = baseLon + lonOffset;
+                }
+
+                // Haversine formülüyle kuş uçuşu mesafe hesaplama
+                const dLat = (restLat - userLat) * Math.PI / 180;
+                const dLon = (restLon - userLon) * Math.PI / 180;
+                const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                          Math.cos(userLat * Math.PI / 180) * Math.cos(restLat * Math.PI / 180) *
+                          Math.sin(dLon/2) * Math.sin(dLon/2);
+                const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+                // Kuş uçuşu mesafeyi yaklaşık karayolu (sürüş) mesafesine dönüştürmek için 1.23 katsayısı ile çarpıyoruz
+                const distanceKm = (6371 * c) * 1.23; 
+
+                // Teslimat Süresi Hesaplama (15 dk taban süre + kilometre başına 7 dk)
+                const deliveryTime = Math.round(15 + distanceKm * 7);
+
+                // Süreyi şık bir aralığa çeviriyoruz (Örn: 20-30 dk)
+                const minTime = Math.max(15, Math.round(deliveryTime / 5) * 5 - 5);
+                const maxTime = minTime + 10;
+                const timeStr = `${minTime}-${maxTime} dk`;
+
+                // Element özelliklerini set et
+                item.setAttribute('data-distance', distanceKm.toFixed(3));
+                item.setAttribute('data-delivery-time', deliveryTime);
+
+                // Kart üzerindeki teslimat süresi metnini güncelle
+                const timeElement = item.querySelector('.delivery-time-text');
+                if (timeElement) {
+                    timeElement.textContent = timeStr;
+                    timeElement.setAttribute('content', timeStr);
+                }
+
+                // Kart üzerine Mesafe Rozeti ekle veya güncelle
+                let distBadge = item.querySelector('.distance-badge');
+                if (!distBadge) {
+                    distBadge = document.createElement('span');
+                    distBadge.className = 'distance-badge';
+                    
+                    // Teslimat süresinin yanına ekle
+                    if (timeElement && timeElement.parentElement) {
+                        timeElement.parentElement.appendChild(distBadge);
+                    }
+                }
+                distBadge.textContent = `${distanceKm.toFixed(1)} km`;
+            });
+        }
+
+        // Filtre ve Sıralama kurallarını DOM'a uygulayan fonksiyon
+        function applyFiltersAndSorting() {
+            const items = Array.from(menuContainer.querySelectorAll('li.vendor-tile-revamp'));
+            if (items.length === 0) return;
+
+            // --- MUTFAK FİLTRELEME ---
+            const allCuisinesCheckbox = document.getElementById('cuisine-all');
+            const cuisineCheckboxes = Array.from(document.querySelectorAll('.cuisine-checkbox'));
+            
+            const isAllCuisinesSelected = allCuisinesCheckbox ? allCuisinesCheckbox.checked : true;
+            const checkedCuisines = cuisineCheckboxes.filter(cb => cb.checked).map(cb => cb.value);
+
+            // --- ÖDEME YÖNTEMİ FİLTRELEME ---
+            const allPaymentsCheckbox = document.getElementById('payment-all');
+            const paymentCheckboxes = Array.from(document.querySelectorAll('.payment-checkbox'));
+            
+            const isAllPaymentsSelected = allPaymentsCheckbox ? allPaymentsCheckbox.checked : true;
+            const checkedPayments = paymentCheckboxes.filter(cb => cb.checked).map(cb => cb.value);
+
+            // --- MİNİMUM SEPET TUTARI FİLTRELEME ---
+            const checkedMinBasketInput = document.querySelector('input[name="min-basket"]:checked');
+            const minBasketLimit = checkedMinBasketInput ? checkedMinBasketInput.value : 'all';
+
+            // --- PUAN DERECESİ FİLTRELEME ---
+            const checkedRatingInput = document.querySelector('input[name="rating-filter"]:checked');
+            const ratingLimit = checkedRatingInput ? checkedRatingInput.value : 'all';
+
+            let visibleCount = 0;
+            items.forEach(item => {
+                const cuisine = item.getAttribute('data-cuisine') || '';
+                const paymentIdsStr = item.getAttribute('data-payment-ids') || '';
+                const paymentIds = paymentIdsStr.split(',');
+
+                // Mutfak filtre eşleşmesi
+                let cuisineMatch = false;
+                if (isAllCuisinesSelected) {
+                    cuisineMatch = true;
+                } else {
+                    cuisineMatch = checkedCuisines.includes(cuisine);
+                }
+
+                // Ödeme yöntemi filtre eşleşmesi
+                let paymentMatch = false;
+                if (isAllPaymentsSelected) {
+                    paymentMatch = true;
+                } else {
+                    // Restoranın kabul ettiği ödeme yöntemlerinden en az biri seçilmiş mi?
+                    paymentMatch = checkedPayments.some(pmId => paymentIds.includes(pmId));
+                }
+
+                // Minimum sepet tutarı filtre eşleşmesi
+                let minBasketMatch = false;
+                if (minBasketLimit === 'all') {
+                    minBasketMatch = true;
+                } else {
+                    const minBasketVal = parseFloat(item.getAttribute('data-min-basket') || '0');
+                    const limitVal = parseFloat(minBasketLimit);
+                    minBasketMatch = minBasketVal <= limitVal;
+                }
+
+                // Puan derecesi filtre eşleşmesi
+                let ratingMatch = false;
+                if (ratingLimit === 'all') {
+                    ratingMatch = true;
+                } else {
+                    const ratingVal = parseFloat(item.getAttribute('data-rating') || '0');
+                    const ratingLimitVal = parseFloat(ratingLimit);
+                    ratingMatch = ratingVal >= ratingLimitVal;
+                }
+
+                const show = cuisineMatch && paymentMatch && minBasketMatch && ratingMatch;
+
+                if (show) {
+                    item.style.removeProperty('display');
+                    visibleCount++;
+                } else {
+                    item.style.setProperty('display', 'none', 'important');
+                }
+            });
+
+            // Restoran sayısını güncelle
+            const countBadge = document.getElementById('restaurant-count');
+            if (countBadge) {
+                countBadge.textContent = visibleCount;
+            }
+
+            // --- SIRALAMA ---
+            const checkedSortInput = document.querySelector('input[name="sort-type"]:checked');
+            const sortValue = checkedSortInput ? checkedSortInput.value : 'recommended';
+
+            items.sort((a, b) => {
+                if (sortValue === 'recommended') {
+                    const idxA = parseInt(a.getAttribute('data-original-index') || '0');
+                    const idxB = parseInt(b.getAttribute('data-original-index') || '0');
+                    return idxA - idxB;
+                } else if (sortValue === 'proximity') {
+                    const distA = parseFloat(a.getAttribute('data-distance') || '0');
+                    const distB = parseFloat(b.getAttribute('data-distance') || '0');
+                    return distA - distB;
+                } else if (sortValue === 'delivery-time') {
+                    const timeA = parseInt(a.getAttribute('data-delivery-time') || '0');
+                    const timeB = parseInt(b.getAttribute('data-delivery-time') || '0');
+                    return timeA - timeB;
+                } else if (sortValue === 'rating') {
+                    const rateA = parseFloat(a.getAttribute('data-rating') || '0');
+                    const rateB = parseFloat(b.getAttribute('data-rating') || '0');
+                    return rateB - rateA; // Puana göre azalan (büyükten küçüğe) sıralama
+                } else if (sortValue === 'min-basket-sort') {
+                    const basketA = parseFloat(a.getAttribute('data-min-basket') || '0');
+                    const basketB = parseFloat(b.getAttribute('data-min-basket') || '0');
+                    return basketA - basketB; // Sepet tutarına göre artan (küçükten büyüğe) sıralama
+                }
+                return 0;
+            });
+
+            // Sıralanmış elemanları DOM'a tekrar yerleştir
+            items.forEach(item => menuContainer.appendChild(item));
+
+            // Mobil görünümdeyseniz ve filtre paneli açıksa, bir seçenek/kutucuk değiştirildiğinde paneli otomatik kapat
+            const mobileSidebar = document.querySelector('.sidebar-filters');
+            if (window.innerWidth <= 992 && mobileSidebar && mobileSidebar.classList.contains('open')) {
+                if (typeof window.closeMobileFilters === 'function') {
+                    window.closeMobileFilters();
+                } else {
+                    mobileSidebar.classList.remove('open');
+                    document.querySelectorAll('.mobile-bottom-nav .nav-item').forEach(item => item.classList.remove('active'));
+                    const homeTab = document.getElementById('mobile-nav-home');
+                    if (homeTab) homeTab.classList.add('active');
+                }
+            }
+        }
+
+        // İlk yüklemede restoran verilerini hazırla ve filtreleri çalıştır
+        initElements();
+        applyFiltersAndSorting();
+
+        // 3. Olay Dinleyicileri (Event Listeners)
+        // Sıralama Seçenekleri (Radio)
+        document.querySelectorAll('input[name="sort-type"]').forEach(radio => {
+            radio.addEventListener('change', function() {
+                document.querySelectorAll('.sort-option').forEach(opt => opt.classList.remove('active'));
+                this.closest('.sort-option').classList.add('active');
+                applyFiltersAndSorting();
+            });
+        });
+
+        // Minimum Sepet Tutarı Seçenekleri (Radio)
+        document.querySelectorAll('input[name="min-basket"]').forEach(radio => {
+            radio.addEventListener('change', function() {
+                document.querySelectorAll('.min-basket-option').forEach(opt => opt.classList.remove('active'));
+                this.closest('.min-basket-option').classList.add('active');
+                applyFiltersAndSorting();
+            });
+        });
+
+        // Puan Derecesi Seçenekleri (Radio)
+        document.querySelectorAll('input[name="rating-filter"]').forEach(radio => {
+            radio.addEventListener('change', function() {
+                document.querySelectorAll('.rating-option').forEach(opt => opt.classList.remove('active'));
+                this.closest('.rating-option').classList.add('active');
+                applyFiltersAndSorting();
+            });
+        });
+
+        // Mutfak Seçenekleri (Checkbox)
+        const allCuisinesCheckbox = document.getElementById('cuisine-all');
+        const cuisineCheckboxes = document.querySelectorAll('.cuisine-checkbox');
+
+        if (allCuisinesCheckbox) {
+            allCuisinesCheckbox.addEventListener('change', function() {
+                if (this.checked) {
+                    // Tümü seçildiyse diğer mutfak seçimlerini kaldır
+                    cuisineCheckboxes.forEach(cb => cb.checked = false);
+                } else {
+                    // Tümü kaldırıldıysa ve hiçbir şey seçili değilse, Tümü seçeneğini zorunlu tut
+                    const anyOtherChecked = Array.from(cuisineCheckboxes).some(cb => cb.checked);
+                    if (!anyOtherChecked) {
+                        this.checked = true;
+                    }
+                }
+                applyFiltersAndSorting();
+            });
+        }
+
+        cuisineCheckboxes.forEach(cb => {
+            cb.addEventListener('change', function() {
+                if (this.checked) {
+                    // Diğer mutfaklardan biri seçildiyse "Tümü" seçimini kaldır
+                    if (allCuisinesCheckbox) allCuisinesCheckbox.checked = false;
+                } else {
+                    // Bir mutfak kaldırıldıysa ve artık hiçbiri seçili değilse "Tümü" seçeneğini otomatik işaretle
+                    const anyChecked = Array.from(cuisineCheckboxes).some(c => c.checked);
+                    if (!anyChecked && allCuisinesCheckbox) {
+                        allCuisinesCheckbox.checked = true;
+                    }
+                }
+                applyFiltersAndSorting();
+            });
+        });
+
+        // Ödeme Yöntemi Seçenekleri (Checkbox)
+        const allPaymentsCheckbox = document.getElementById('payment-all');
+        const paymentCheckboxes = document.querySelectorAll('.payment-checkbox');
+
+        if (allPaymentsCheckbox) {
+            allPaymentsCheckbox.addEventListener('change', function() {
+                if (this.checked) {
+                    // Tümü seçildiyse diğer ödeme seçimlerini kaldır
+                    paymentCheckboxes.forEach(cb => cb.checked = false);
+                } else {
+                    // Tümü kaldırıldıysa ve hiçbir şey seçili değilse, Tümü seçeneğini zorunlu tut
+                    const anyOtherChecked = Array.from(paymentCheckboxes).some(cb => cb.checked);
+                    if (!anyOtherChecked) {
+                        this.checked = true;
+                    }
+                }
+                applyFiltersAndSorting();
+            });
+        }
+
+        paymentCheckboxes.forEach(cb => {
+            cb.addEventListener('change', function() {
+                if (this.checked) {
+                    // Diğer ödeme yöntemlerinden biri seçildiyse "Tümü" seçimini kaldır
+                    if (allPaymentsCheckbox) allPaymentsCheckbox.checked = false;
+                } else {
+                    // Bir ödeme kaldırıldıysa ve artık hiçbiri seçili değilse "Tümü" seçeneğini otomatik işaretle
+                    const anyChecked = Array.from(paymentCheckboxes).some(c => c.checked);
+                    if (!anyChecked && allPaymentsCheckbox) {
+                        allPaymentsCheckbox.checked = true;
+                    }
+                }
+                applyFiltersAndSorting();
+            });
+        });
+
+        // 4. AJAX Araması Uyum Kodu (MutationObserver)
+        // Kullanıcı üst menüden arama yaptığında, yeni gelen HTML içeriğinde de filtrelerin çalışmasını sağlar.
+        let isUpdatingList = false;
+        const observer = new MutationObserver(function(mutations) {
+            if (isUpdatingList) return;
+            isUpdatingList = true;
+            observer.disconnect();
+
+            initElements();
+            applyFiltersAndSorting();
+
+            observer.observe(menuContainer, { childList: true });
+            isUpdatingList = false;
+        });
+
+        observer.observe(menuContainer, { childList: true });
+
+        // 5. Üst Menü Arama Dinleyicisi
+        const searchInput = document.getElementById('search-input-side-filters');
+        if (searchInput) {
+            searchInput.addEventListener('input', function () {
+                var searchTerm = searchInput.value.toLowerCase();
+                fetch('/Home/Index?search=' + encodeURIComponent(searchTerm), {
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                })
+                .then(response => response.text())
+                .then(html => {
+                    menuContainer.innerHTML = html;
+                })
+                .catch(error => console.error('Arama hatası:', error));
+            });
+        }
+        
+        window.triggerApplyFilters = applyFiltersAndSorting;
+
+        // Mobil filtre panelini açma ve kapama işlemleri
+        const filterTrigger = document.getElementById('mobile-filter-trigger');
+        const filterClose = document.getElementById('mobile-filter-close');
+        const sidebarFilters = document.querySelector('.sidebar-filters');
+        const filtersBackdrop = document.getElementById('filters-backdrop');
+
+        if (filterTrigger && sidebarFilters) {
+            filterTrigger.addEventListener('click', function() {
+                sidebarFilters.classList.add('open');
+                if (filtersBackdrop) filtersBackdrop.classList.add('open');
+                document.body.style.overflow = 'hidden'; // Sayfa kaydırmayı engelle
+            });
+        }
+
+        function closeMobileFilters() {
+            if (sidebarFilters) sidebarFilters.classList.remove('open');
+            if (filtersBackdrop) filtersBackdrop.classList.remove('open');
+            document.body.style.overflow = '';
+
+            document.querySelectorAll('.mobile-bottom-nav .nav-item').forEach(item => item.classList.remove('active'));
+            const homeTab = document.getElementById('mobile-nav-home');
+            if (homeTab) homeTab.classList.add('active');
+        }
+        window.closeMobileFilters = closeMobileFilters;
+
+        if (filterClose) {
+            filterClose.addEventListener('click', closeMobileFilters);
+        }
+        if (filtersBackdrop) {
+            filtersBackdrop.addEventListener('click', closeMobileFilters);
+        }
+    }
+
+    function toggleFavorite(event, restaurantId, button) {
+        event.preventDefault();
+        event.stopPropagation();
+        
+        // Çift tıklama / hızlı tıklama koruması (debouncing)
+        if (button.getAttribute('data-loading') === 'true') {
+            return;
+        }
+        button.setAttribute('data-loading', 'true');
+        button.style.pointerEvents = 'none'; // İstek tamamlanana kadar tıklamayı devre dışı bırak
+        
+        // Animasyon tetikle
+        button.classList.add('heart-pop-animation');
+        setTimeout(() => button.classList.remove('heart-pop-animation'), 400);
+
+        fetch('/Home/ToggleFavorite', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: 'restaurantId=' + encodeURIComponent(restaurantId)
+        })
+        .then(response => response.json())
+        .then(data => {
+            button.removeAttribute('data-loading');
+            button.style.pointerEvents = ''; // Tıklamayı tekrar aktif et
+
+            if (data.success) {
+                if (data.isFavorite) {
+                    button.classList.add('active');
+                } else {
+                    button.classList.remove('active');
+                }
+                
+                // Restoran kartı üstündeki Puan, Data ve Yorum sayısını güncelle
+                const restCard = button.closest('.vendor-tile-revamp');
+                if (restCard) {
+                    restCard.setAttribute('data-rating', data.rating);
+                    const ratingSpan = restCard.querySelector('.rating-badge span');
+                    if (ratingSpan) {
+                        ratingSpan.textContent = data.rating;
+                    }
+                    const reviewSpan = restCard.querySelector('.review-count');
+                    if (reviewSpan) {
+                        // Backend de reviews hesabı ile tam örtüşen formül:
+                        const reviewsVal = 50 + (data.likesCount * 2) + (restaurantId * 17) % 100;
+                        reviewSpan.textContent = '(' + reviewsVal + '+)';
+                    }
+                }
+                
+                // Filtreleri anlık olarak tekrar uygula
+                if (typeof window.triggerApplyFilters === 'function') {
+                    window.triggerApplyFilters();
+                }
+            } else {
+                alert(data.message || 'Beğeni işlemi sırasında bir sorun oluştu.');
+            }
+        })
+        .catch(error => {
+            button.removeAttribute('data-loading');
+            button.style.pointerEvents = ''; // Tıklamayı tekrar aktif et
+            console.error('Beğeni işlemi hatası:', error);
+            alert('Lütfen internet bağlantınızı kontrol edip tekrar deneyin.');
+        });
+    }
+</script>

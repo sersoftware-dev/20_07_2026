@@ -1,0 +1,421 @@
+@model EyemekpazariCore.Models.Customers
+@{
+    ViewData["Title"] = "Hesap Bilgileri";
+    var isNewUser = string.IsNullOrEmpty(Model.FullName) || Model.FullName.Trim().Equals("Yeni Üye", StringComparison.OrdinalIgnoreCase);
+    var firstName = "";
+    var lastName = "";
+    if (!isNewUser)
+    {
+        var nameParts = Model.FullName?.Split(' ') ?? new string[] { "", "" };
+        firstName = nameParts.Length > 0 ? string.Join(" ", nameParts.Take(nameParts.Length - 1)) : "";
+        lastName = nameParts.Length > 1 ? nameParts.Last() : (nameParts.Length > 0 ? nameParts.First() : "");
+        if (string.IsNullOrEmpty(firstName))
+        {
+            firstName = Model.FullName ?? "";
+            lastName = "";
+        }
+    }
+    var birthdateStr = Model.Birthdate?.ToString("yyyy-MM-dd") ?? "";
+}
+
+<style>
+    .input-box {
+        position: relative;
+        margin-bottom: 4px;
+    }
+
+    .input-box input {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 20px 14px 6px !important; /* Top padding allows label room */
+        border: 1.5px solid #dcdcdc !important;
+        border-radius: 10px !important;
+        font-size: 15px !important;
+        font-family: inherit;
+        outline: none;
+        transition: border-color 0.2s, box-shadow 0.2s;
+        background: #fff;
+        height: 52px !important;
+    }
+
+    .input-box input:focus {
+        border-color: #fa0050 !important;
+        box-shadow: 0 0 0 3px rgba(250, 0, 80, 0.1) !important;
+    }
+
+    .input-box label {
+        position: absolute;
+        left: 14px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #707070;
+        font-size: 14px;
+        pointer-events: none;
+        transition: all 0.15s ease-in-out;
+        background: #fff;
+        padding: 0 4px;
+        margin: 0;
+        font-weight: 500;
+    }
+
+    /* Floating effect */
+    .input-box input[type="date"] ~ label,
+    .input-box input:focus ~ label,
+    .input-box input:not(:placeholder-shown) ~ label {
+        top: 0px;
+        font-size: 11px;
+        color: #fa0050;
+        transform: translateY(-50%);
+        font-weight: 600;
+    }
+
+    /* Readonly styling */
+    .input-box input[readonly] ~ label {
+        color: #888;
+        background: #f9f9f9;
+    }
+    .input-box input[readonly]:focus ~ label {
+        color: #888;
+    }
+</style>
+
+<div class="container my-5" style="max-width: 900px; font-family: 'Open Sans', sans-serif;">
+    <div class="row g-4">
+        <!-- Sol Menü (Profil Özeti) -->
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm p-4 text-center" style="border-radius: 16px; background: #fff;">
+                <div class="mx-auto bg-light rounded-circle d-flex align-items-center justify-content-center mb-3" style="width: 80px; height: 80px; color: #fa0050; border: 2px solid #fee2e2;">
+                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                        <circle cx="12" cy="7" r="4"></circle>
+                    </svg>
+                </div>
+                <h6 class="fw-bold mb-1 text-dark" style="font-size: 15px;">@Model.FullName</h6>
+                <p class="text-muted small mb-3">@Model.MobilePhone</p>
+                <div class="badge bg-light text-danger border border-danger-subtle py-2 px-3 rounded-pill fw-semibold">
+                    Kayıt Tarihi: @Model.CreatedDate.ToString("dd.MM.yyyy")
+                </div>
+            </div>
+        </div>
+
+        <!-- Sağ Taraf (Formlar ve Bilgiler) -->
+        <div class="col-md-8">
+            <div class="card border-0 shadow-sm p-4" style="border-radius: 16px; background: #fff;">
+                <!-- Başlık -->
+                <div class="d-flex align-items-center mb-4 pb-2 border-bottom">
+                    <h6 class="fw-bold mb-0 text-dark" style="font-size: 16px;">Hesabım</h6>
+                    <span class="ms-2 text-muted" title="Kişisel verileriniz güvendedir" style="cursor: help;">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <line x1="12" y1="16" x2="12" y2="12"></line>
+                            <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                        </svg>
+                    </span>
+                </div>
+
+                <!-- Başarı/Hata Bildirim Kutuları -->
+                @if (TempData["ProfileMessage"] != null)
+                {
+                    <div class="alert alert-danger" style="border-radius: 10px;">
+                        @TempData["ProfileMessage"]
+                    </div>
+                }
+                <div id="account-alert" class="alert alert-success" style="display: none; border-radius: 10px;"></div>
+
+                <!-- 1. İletişim Formu (Ad, Soyad, Telefon, Doğum Tarihi) -->
+                <form id="contact-form" onsubmit="saveContactInfo(event)" class="mb-4">
+                    <div class="row g-3">
+                        <div class="col-md-6 input-box">
+                            <input type="text" id="first-name" name="firstName" value="@firstName" placeholder=" " class="form-control shadow-none py-2.5" required>
+                            <label for="first-name">Ad</label>
+                        </div>
+                        <div class="col-md-6 input-box">
+                            <input type="text" id="lastName" name="lastName" value="@lastName" placeholder=" " class="form-control shadow-none py-2.5" required>
+                            <label for="lastName">Soyad</label>
+                        </div>
+                        <div class="col-md-6 input-box">
+                            <input type="tel" id="mobile-number" name="mobileNumber" value="@Model.MobilePhone" placeholder=" " class="form-control shadow-none py-2.5" required readonly style="background: #f9f9f9; cursor: not-allowed;">
+                            <label for="mobile-number">Cep telefonu</label>
+                        </div>
+                        <div class="col-md-6 input-box">
+                            <input type="date" id="birthdate" name="birthdate" value="@birthdateStr" placeholder=" " class="form-control shadow-none py-2.5">
+                            <label for="birthdate">Doğum Tarihi</label>
+                        </div>
+                    </div>
+                    <button type="submit" id="btn-save-contact" class="btn btn-danger mt-3 px-4 py-2 fw-bold" style="border-radius: 8px; background-color: #fa0050; border: none;">
+                        Kaydet
+                    </button>
+                </form>
+
+                <hr class="my-4" style="color: #ebebeb;">
+
+                <!-- 2. E-posta Bölümü -->
+                <div class="mb-4">
+                    <h6 class="fw-bold text-dark mb-2" style="font-size: 14px;">E-posta</h6>
+                    
+                    <!-- E-posta Formu (Adım 1) -->
+                    <div id="email-step-input">
+                        <form id="email-form" onsubmit="sendEmailOtp(event)">
+                            <div class="input-group" style="max-width: 500px;">
+                                <input type="email" id="email" name="email" value="@Model.Email" placeholder="ornek@email.com" class="form-control shadow-none py-2.5" required style="border: 1.5px solid #dcdcdc; border-radius: 10px 0 0 10px;">
+                                <button type="submit" id="btn-save-email" class="btn btn-danger fw-bold px-4" style="background-color: #fa0050; border: none; border-radius: 0 10px 10px 0;">Değiştir</button>
+                            </div>
+                        </form>
+                        
+                        @if (!string.IsNullOrEmpty(Model.Email))
+                        {
+                            <div class="mt-2 d-inline-flex align-items-center gap-1 text-success fw-bold small" style="background: #f0fdf4; padding: 6px 12px; border-radius: 20px; border: 1px solid #bbf7d0;">
+                                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" class="text-success">
+                                    <path fill-rule="evenodd" clip-rule="evenodd" d="M8 2C11.3137 2 14 4.68629 14 8C14 11.3137 11.3137 14 8 14C4.68629 14 2 11.3137 2 8C2 4.68629 4.68629 2 8 2ZM11.294 5.71967C11.0011 5.42678 10.5262 5.42678 10.2333 5.71967L7.40371 8.54783L6.03033 7.1744L5.94621 7.10179C5.6526 6.88393 5.23594 6.90814 4.96967 7.1744C4.67678 7.4673 4.67678 7.94217 4.96967 8.23506L6.87412 10.1395L6.95824 10.2121C7.25185 10.43 7.66852 10.4058 7.93478 10.1395L11.294 6.78033L11.3666 6.69621C11.5844 6.4026 11.5602 5.98594 11.294 5.71967Z"></path>
+                                </svg>
+                                Onaylanmış
+                            </div>
+                        }
+                    </div>
+
+                    <!-- E-posta Doğrulama Formu (Adım 2) -->
+                    <div id="email-step-verify" style="display: none; max-width: 500px;" class="border p-3 rounded-3 bg-light mt-2">
+                        <p class="small text-muted mb-2"><strong id="pending-email-display"></strong> adresine bir doğrulama kodu gönderildi. Lütfen kodu girin:</p>
+                        <form id="email-verify-form" onsubmit="verifyEmailOtp(event)">
+                            <div class="input-group">
+                                <input type="text" id="email-otp-code" placeholder="••••••" maxlength="6" class="form-control shadow-none text-center fw-bold py-2.5" required style="border: 1.5px solid #dcdcdc; border-radius: 10px 0 0 10px; letter-spacing: 4px; font-size: 16px;">
+                                <button type="submit" id="btn-verify-email" class="btn btn-success fw-bold px-4" style="border: none; border-radius: 0 10px 10px 0;">Kodu Doğrula</button>
+                            </div>
+                            <div class="d-flex justify-content-between mt-2">
+                                <a href="#" onclick="cancelEmailChange(event)" class="text-secondary small text-decoration-none fw-semibold">Vazgeç</a>
+                                <a href="#" onclick="resendEmailOtp(event)" class="text-danger small text-decoration-none fw-semibold">Kodu Tekrar Gönder</a>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+
+
+                <hr class="my-4" style="color: #ebebeb;">
+
+                <!-- 4. Kartlarım Bölümü -->
+                <div class="mb-4">
+                    <h6 class="fw-bold text-dark mb-2" style="font-size: 14px;">Kartlarım</h6>
+                    <p class="text-muted small">Henüz kayıtlı ödeme seçeneğiniz yok.</p>
+                </div>
+
+
+
+                <!-- 6. Kampanya Tercihleri -->
+                <div class="mb-4">
+                    <h6 class="fw-bold text-dark mb-2" style="font-size: 14px;">Kampanya Tercihleri</h6>
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" id="marketing_consent" @(Model.CampaignEmailOptIn ? "checked" : "") onchange="saveMarketingConsent()">
+                        <label class="form-check-label text-muted small" for="marketing_consent">
+                            Kampanyalar, indirimler ve haberler ile ilgili e-posta almak istiyorum.
+                        </label>
+                    </div>
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="marketing_sms_consent" @(Model.CampaignSmsOptIn ? "checked" : "") onchange="saveMarketingConsent()">
+                        <label class="form-check-label text-muted small" for="marketing_sms_consent">
+                            Kampanyalar, indirimler ve haberler ile ilgili SMS almak istiyorum.
+                        </label>
+                    </div>
+                </div>
+
+                <hr class="my-4" style="color: #ebebeb;">
+
+                <!-- 7. Hesap Yönetimi (Hesabımı Sil) -->
+                <div>
+                    <h6 class="fw-bold text-dark mb-2" style="font-size: 14px;">Hesap Yönetimi</h6>
+                    <p class="text-muted small mb-3">Hesabınızı ve kişisel bilgilerinizi silmeden önce var ise kayıtlı ödeme yöntemlerinizi silmeyi unutmayınız.</p>
+                    <button type="button" onclick="deleteAccount()" class="btn btn-outline-danger btn-sm px-3 py-2 fw-semibold" style="border-radius: 8px;">
+                        Hesabımı Sil
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function showAlert(msg, type = "success") {
+            const alertBox = document.getElementById("account-alert");
+            alertBox.innerText = msg;
+            alertBox.className = `alert alert-${type}`;
+            alertBox.style.display = "block";
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            setTimeout(() => {
+                alertBox.style.display = "none";
+            }, 5000);
+        }
+
+        function saveContactInfo(e) {
+            e.preventDefault();
+            const btn = document.getElementById("btn-save-contact");
+            const originalText = btn.innerText;
+            btn.disabled = true;
+            btn.innerText = "Kaydediliyor...";
+
+            const firstName = document.getElementById("first-name").value;
+            const lastName = document.getElementById("lastName").value;
+            const birthdate = document.getElementById("birthdate").value;
+
+            const params = new URLSearchParams({
+                firstName: firstName,
+                lastName: lastName,
+                birthdate: birthdate
+            });
+
+            fetch('/Home/SaveContactInfo', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: params
+            })
+            .then(res => res.json())
+            .then(data => {
+                btn.disabled = false;
+                btn.innerText = originalText;
+                if (data.success) {
+                    showAlert(data.message);
+                } else {
+                    showAlert(data.message, "danger");
+                }
+            })
+            .catch(err => {
+                btn.disabled = false;
+                btn.innerText = originalText;
+                showAlert("Bağlantı hatası.", "danger");
+                console.error(err);
+            });
+        }
+
+        let lastEmailInput = "";
+
+        function sendEmailOtp(e) {
+            if (e) e.preventDefault();
+            const btn = document.getElementById("btn-save-email");
+            const originalText = btn.innerText;
+            btn.disabled = true;
+            btn.innerText = "...";
+
+            const email = document.getElementById("email").value;
+            lastEmailInput = email;
+
+            fetch('/Home/SendEmailOtp', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email: email })
+            })
+            .then(res => res.json())
+            .then(data => {
+                btn.disabled = false;
+                btn.innerText = originalText;
+                if (data.success || data.code) {
+                    if (data.success) {
+                        showAlert(data.message + " (Giriş Kodunuz: " + data.code + ")");
+                    } else {
+                        showAlert(data.message + " (Test Modu Giriş Kodunuz: " + data.code + ")", "danger");
+                    }
+                    document.getElementById("email-step-input").style.display = "none";
+                    document.getElementById("email-step-verify").style.display = "block";
+                    document.getElementById("pending-email-display").innerText = email;
+                    document.getElementById("email-otp-code").value = "";
+                    document.getElementById("email-otp-code").focus();
+                } else {
+                    showAlert(data.message, "danger");
+                }
+            })
+            .catch(err => {
+                btn.disabled = false;
+                btn.innerText = originalText;
+                showAlert("Bağlantı hatası.", "danger");
+            });
+        }
+
+        function resendEmailOtp(e) {
+            e.preventDefault();
+            sendEmailOtp(null);
+        }
+
+        function cancelEmailChange(e) {
+            e.preventDefault();
+            document.getElementById("email-step-input").style.display = "block";
+            document.getElementById("email-step-verify").style.display = "none";
+        }
+
+        function verifyEmailOtp(e) {
+            e.preventDefault();
+            const btn = document.getElementById("btn-verify-email");
+            const originalText = btn.innerText;
+            btn.disabled = true;
+            btn.innerText = "...";
+
+            const code = document.getElementById("email-otp-code").value;
+
+            fetch('/Home/VerifyEmailOtp', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ code: code })
+            })
+            .then(res => res.json())
+            .then(data => {
+                btn.disabled = false;
+                btn.innerText = originalText;
+                if (data.success) {
+                    showAlert(data.message);
+                    setTimeout(() => window.location.reload(), 1500);
+                } else {
+                    showAlert(data.message, "danger");
+                }
+            })
+            .catch(err => {
+                btn.disabled = false;
+                btn.innerText = originalText;
+                showAlert("Bağlantı hatası.", "danger");
+            });
+        }
+
+
+        function saveMarketingConsent() {
+            const emailConsent = document.getElementById("marketing_consent").checked;
+            const smsConsent = document.getElementById("marketing_sms_consent").checked;
+
+            fetch('/Home/SaveCampaignPreferences', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: new URLSearchParams({ emailConsent: emailConsent, smsConsent: smsConsent })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    showAlert(data.message);
+                } else {
+                    showAlert(data.message, "danger");
+                }
+            })
+            .catch(err => {
+                showAlert("Bağlantı hatası.", "danger");
+            });
+        }
+
+        function deleteAccount() {
+            if (!confirm("Hesabınızı silmek istediğinize emin misiniz? Bu işlem geri alınamaz!")) {
+                return;
+            }
+
+            fetch('/Home/DeleteAccount', {
+                method: 'POST'
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    alert(data.message);
+                    window.location.href = '/';
+                } else {
+                    showAlert(data.message, "danger");
+                }
+            })
+            .catch(err => {
+                showAlert("Bağlantı hatası.", "danger");
+            });
+        }
+    </script>
+}
